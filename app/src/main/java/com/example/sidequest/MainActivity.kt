@@ -27,6 +27,7 @@ import java.util.Date
 // AI-074: V3.1 branding, navigation and wheel styling; visual changes only.
 // AI-048: photographic UI upgrade; existing selection, persistence and navigation logic retained.
 // AI-089: V3.4.3 spacing, scene gradients, horizontal discovery, profile drawer and local settings.
+// AI-092: V3.4.4 final local social/history, compact Home and themed panels.
 class MainActivity : Activity() {
     private val accentWhite = Color.rgb(245,245,245)
     private val white = Color.rgb(245,245,245)
@@ -60,6 +61,7 @@ class MainActivity : Activity() {
     private val wheelColors = intArrayOf(0xffC93F41.toInt(),0xff7841D2.toInt(),0xff087CA7.toInt(),0xff18864B.toInt(),0xffC73F8C.toInt(),0xff3D5CCA.toInt(),0xffC36A16.toInt(),0xff00877E.toInt(),0xff9E3DB5.toInt())
     override fun onCreate(state: Bundle?) {
         super.onCreate(state)
+        if(android.os.Build.VERSION.SDK_INT>=33) onBackInvokedDispatcher.registerOnBackInvokedCallback(android.window.OnBackInvokedDispatcher.PRIORITY_DEFAULT){handleBack()}
         val quoteIndex = if(state == null) (prefs.getInt("quoteIndex",-1)+1)%quotes.size else state.getInt("quoteIndex",0).coerceIn(0,quotes.lastIndex)
         launchQuote=quotes[quoteIndex]
         prefs.edit().putInt("quoteIndex",quoteIndex).apply()
@@ -133,7 +135,7 @@ class MainActivity : Activity() {
     private fun shell(title: String) {
         val stage=FrameLayout(this).apply { setBackgroundColor(dark); fitsSystemWindows=true }
         currentStage=stage; drawer=null
-        sceneTint=when(title){"Discover"->Color.rgb(55,93,61);"Group Quest"->Color.rgb(120,59,66);"Profile","Settings","Favorites","Activity history"->Color.rgb(64,83,110);else->Color.rgb(112,78,53)}
+        sceneTint=when(title){"Discover"->Color.rgb(55,93,61);"Group Quest"->Color.rgb(120,59,66);"Profile","Settings","Favorites","Activity history"->Color.rgb(64,83,110);else->Color.rgb(79,87,102)}
         val key=when(title) {
             "Discover" -> "scene_discover"
             "Group Quest" -> "scene_social"
@@ -180,11 +182,11 @@ class MainActivity : Activity() {
     private fun show(name: String) { if(name=="Profile"){openProfileDrawer();return}; tab=name; backAction=null; when(name) { "Home" -> home(); "Discover" -> discover(); "Social" -> group(); else -> profile() } }
     private fun home(autoSpin: Boolean = false) {
         tab="Home"; backAction=null; shell("SideQuest")
-        gap(10); body.addView(label(launchQuote,20f,white).apply { gravity=Gravity.CENTER; typeface=displayFace;setPadding(0,dp(5),0,dp(3)) })
+        gap(5); body.addView(label(launchQuote,20f,white).apply { gravity=Gravity.CENTER; typeface=displayFace;setPadding(0,dp(5),0,dp(3)) })
         body.addView(label("$person · ${if(cats.isEmpty()) "All categories" else cats.joinToString()} · ${if(max==Int.MAX_VALUE) "Any time" else "$max min"}",12f,muted).apply{gravity=Gravity.CENTER;setPadding(0,0,0,0)})
         val wheel=Wheel(QuestData.categories)
         val availableDp=(resources.displayMetrics.heightPixels/resources.displayMetrics.density).toInt()
-        body.addView(wheel,LinearLayout.LayoutParams(-1,dp((availableDp-460).coerceIn(245,320))))
+        body.addView(wheel,LinearLayout.LayoutParams(-1,dp((availableDp-495).coerceIn(225,285))))
         fun spin() {
             if(spinning) return
             val q=QuestData.pick(QuestData.eligible(person,cats,max),last?.id)
@@ -192,22 +194,22 @@ class MainActivity : Activity() {
             spinning=true
             wheel.spin(QuestData.categories.indexOf(q.categories.first())) { spinning=false; last=q; record(q); reveal(q) }
         }
-        wheel.setOnClickListener { spin() }; add("Quick Spin",true){spin()}; gap(10)
+        wheel.setOnClickListener { spin() }; add("Quick Spin",true){spin()}; gap(5)
         val actions=LinearLayout(this).apply{orientation=LinearLayout.HORIZONTAL}
         actions.addView(button("Group Wheel"){if(!spinning)show("Social")},LinearLayout.LayoutParams(0,dp(48),1f).apply{marginEnd=dp(6)})
-        actions.addView(button("Filters"){filters()},LinearLayout.LayoutParams(0,dp(48),1f));body.addView(actions); gap(12)
+        actions.addView(button("Filters"){filters()},LinearLayout.LayoutParams(0,dp(48),1f));body.addView(actions); gap(6)
         val titleRow=LinearLayout(this).apply{gravity=Gravity.CENTER_VERTICAL}
         titleRow.addView(label("Featured adventures",18f).apply{typeface=displayFace},LinearLayout.LayoutParams(0,-2,1f))
         titleRow.addView(label("View all ›",13f).apply{setOnClickListener{if(!spinning)show("Discover")};isFocusable=true});body.addView(titleRow)
         val strip=horizontalStrip();val tiles=LinearLayout(this).apply{orientation=LinearLayout.HORIZONTAL}
         listOf("2","17","8","1").forEach{id->QuestData.quests.find{it.id==id}?.let{q->
             val tile=column().apply{background=sceneGradient(16);clipToOutline=true;isClickable=true;isFocusable=true;contentDescription=q.name;setOnClickListener{if(!spinning)details(q,false,{home()})}}
-            hero(q)?.let{tile.addView(it,LinearLayout.LayoutParams(-1,dp(105)))}
+            hero(q)?.let{tile.addView(it,LinearLayout.LayoutParams(-1,dp(92)))}
             tile.addView(label(q.name,14f).apply{typeface=mediumFace;setPadding(dp(8),dp(4),dp(8),0);maxLines=1})
             tile.addView(label("${q.minutes} min",12f,muted).apply{setPadding(dp(8),0,dp(8),dp(5))})
             tiles.addView(tile,LinearLayout.LayoutParams(dp(145),-2).apply{marginEnd=dp(8)})
         }};strip.addView(tiles);body.addView(strip)
-        gap(8); add("Favorites · ${saved().size} saved"){if(!spinning)favorites()}
+        gap(3); add("Favorites · ${saved().size} saved"){if(!spinning)favorites()}
         if(autoSpin)wheel.post{if(wheel.isAttachedToWindow&&!isFinishing&&!isDestroyed)spin()}
     }
     private fun horizontalStrip():HorizontalScrollView = HorizontalScrollView(this).apply{
@@ -242,7 +244,7 @@ class MainActivity : Activity() {
     }
     private fun filters() {
         if(spinning)return
-        val layout=column().apply{background=rounded(Color.argb(245,24,24,24),24);setPadding(dp(18),dp(12),dp(18),dp(12))}
+        val layout=column().apply{background=sceneGradient(24);setPadding(dp(18),dp(12),dp(18),dp(12))}
         layout.addView(label("Make it your adventure",24f));layout.addView(label("PARTICIPANTS",12f,muted))
         val people=listOf("Any","Solo","Duo","Group");val times=listOf(Int.MAX_VALUE,59,120,240,480,1440)
         var selectedPerson=person;var selectedTime=max;val chosen=cats.toMutableSet()
@@ -253,9 +255,14 @@ class MainActivity : Activity() {
         layout.addView(choices(people,people.indexOf(person)){selectedPerson=people[it]})
         layout.addView(label("AVAILABLE TIME",12f,muted));layout.addView(choices(listOf("Any time","Less than 1 hour","Up to 2 hours","Up to 4 hours","Half day","Full day"),times.indexOf(max)){selectedTime=times[it]})
         layout.addView(label("CATEGORIES",12f,muted));QuestData.categories.forEach{c->layout.addView(CheckBox(this).apply{text=c;setTextColor(white);buttonTintList=ColorStateList.valueOf(white);isChecked=c in chosen;setOnCheckedChangeListener{_,checked->if(checked)chosen.add(c)else chosen.remove(c)}})}
-        val scroll=ScrollView(this).apply{addView(layout)};val d=AlertDialog.Builder(this).setView(scroll).create()
-        layout.addView(button("Apply filters",true){person=selectedPerson;max=selectedTime;cats=chosen;d.dismiss();home()})
-        layout.addView(button("Reset filters"){person="Any";max=Int.MAX_VALUE;cats.clear();d.dismiss();home()});layout.addView(button("Cancel"){d.dismiss()})
+        val scroll=ScrollView(this).apply{addView(layout)}
+        val container=column().apply{background=sceneGradient(24);setPadding(dp(8),dp(8),dp(8),dp(8))}
+        container.addView(scroll,LinearLayout.LayoutParams(-1,0,1f))
+        val d=AlertDialog.Builder(this).setView(container).create()
+        container.addView(button("Apply filters",true){person=selectedPerson;max=selectedTime;cats=chosen;d.dismiss();home()})
+        val footer=LinearLayout(this).apply{orientation=LinearLayout.HORIZONTAL}
+        footer.addView(button("Reset"){person="Any";max=Int.MAX_VALUE;cats.clear();d.dismiss();home()},LinearLayout.LayoutParams(0,dp(48),1f))
+        footer.addView(button("Cancel"){d.dismiss()},LinearLayout.LayoutParams(0,dp(48),1f));container.addView(footer)
         d.show();d.window?.setBackgroundDrawableResource(android.R.color.transparent);d.window?.setLayout((resources.displayMetrics.widthPixels*.94f).toInt(),(resources.displayMetrics.heightPixels*.85f).toInt())
         if(prefs.getBoolean("animation",true)){layout.translationY=dp(40).toFloat();layout.alpha=0f;layout.animate().translationY(0f).alpha(1f).setDuration(300).start()}
     }
@@ -306,14 +313,62 @@ class MainActivity : Activity() {
         add("Add idea"){if(spinning)return@add;val s=entry.text.toString().trim();if(s.isEmpty()||s.length>60||ideas.size>=12||ideas.any{it.equals(s,true)})Toast.makeText(this,"Use a unique idea, 1–60 characters, maximum 12",Toast.LENGTH_SHORT).show() else {ideas.add(s);group()}}
         ideas.forEachIndexed{i,s->add("$s  ×"){if(!spinning){ideas.removeAt(i);group()}}}
         val wheel=Wheel(ideas.toList());body.addView(wheel,LinearLayout.LayoutParams(-1,dp(250)))
-        fun groupSpin(){if(!spinning){if(ideas.size<2)Toast.makeText(this,"Add at least two ideas",Toast.LENGTH_SHORT).show() else {val index=ideas.indices.random();val winner=ideas[index];spinning=true;wheel.spin(index){spinning=false;AlertDialog.Builder(this, android.R.style.Theme_Material_Dialog_Alert).setTitle("✦ Your group SideQuest").setMessage(winner).setPositiveButton("Done",null).show()}}}}
+        fun groupSpin(){if(!spinning){if(ideas.size<2)Toast.makeText(this,"Add at least two ideas",Toast.LENGTH_SHORT).show() else {val index=ideas.indices.random();val winner=ideas[index];spinning=true;wheel.spin(index){spinning=false;groupReveal(winner)}}}}
         wheel.setOnClickListener{groupSpin()};add("Spin Group Wheel",true){groupSpin()};add("Reset ideas"){if(!spinning){ideas.clear();group()}}
+        gap(12);body.addView(label("Your friends",22f));body.addView(label("Local names and sharing shortcuts • no online accounts",13f,muted))
+        add("+ Add a friend"){if(!spinning)addFriend()}
+        val rail=horizontalStrip();val row=LinearLayout(this).apply{orientation=LinearLayout.HORIZONTAL}
+        friends().sorted().forEach{name->row.addView(button(name){if(!spinning)friendActions(name)},LinearLayout.LayoutParams(dp(125),dp(54)).apply{marginEnd=dp(8)})}
+        rail.addView(row);body.addView(rail)
+        if(friends().isEmpty())body.addView(label("Add someone to start planning together.",14f,muted))
+        gap(10);body.addView(label("Your popular adventures",22f));body.addView(label("Ranked by recommendations on this device",13f,muted))
+        val counts=mutableMapOf<String,Int>();val a=historyArray();for(i in 0 until a.length()){val id=a.optJSONObject(i)?.optString("id")?:continue;counts[id]=(counts[id]?:0)+1}
+        if(counts.isEmpty())body.addView(label("Spin to start your personal rankings.",14f,muted))
+        counts.entries.sortedByDescending{it.value}.take(5).forEachIndexed{i,e->QuestData.quests.find{it.id==e.key}?.let{q->add("${i+1}. ${q.name} · ${e.value} picks"){if(!spinning)details(q,false,{group()})}}}
+    }
+    private fun friends()=prefs.getStringSet("friends",emptySet())!!.toMutableSet()
+    private fun addFriend(){
+        val panel=column().apply{background=sceneGradient();setPadding(dp(18),dp(16),dp(18),dp(16))};panel.addView(label("Add a friend",24f))
+        val input=EditText(this).apply{hint="Friend name";setSingleLine();setTextColor(white);setHintTextColor(muted)};panel.addView(input)
+        val d=AlertDialog.Builder(this).setView(panel).create();panel.addView(button("Save friend",true){val name=input.text.toString().trim();val names=friends();if(name.length !in 1..30 || names.any{it.equals(name,true)} || names.size>=30){input.error="Unique name, 1–30 characters; max 30 friends"}else{names.add(name);prefs.edit().putStringSet("friends",names).apply();d.dismiss();group()}});panel.addView(button("Cancel"){d.dismiss()});d.show();d.window?.setBackgroundDrawableResource(android.R.color.transparent)
+    }
+    private fun friendActions(name:String){
+        val panel=column().apply{background=sceneGradient();setPadding(dp(18),dp(16),dp(18),dp(16))};panel.addView(label(name,24f));panel.addView(label("Choose a recipient in your sharing app. No message is sent automatically.",14f,muted))
+        val d=AlertDialog.Builder(this).setView(panel).create();panel.addView(button("Share adventure invitation",true){d.dismiss();openIntent(Intent.createChooser(Intent(Intent.ACTION_SEND).apply{type="text/plain";putExtra(Intent.EXTRA_TEXT,"Hey $name, want to try ${last?.name ?: "a SideQuest adventure"} together?")},"Share invitation"))});panel.addView(button("Remove local friend"){val names=friends();names.remove(name);prefs.edit().putStringSet("friends",names).apply();d.dismiss();group()});panel.addView(button("Cancel"){d.dismiss()});d.show();d.window?.setBackgroundDrawableResource(android.R.color.transparent)
+    }
+    private fun groupReveal(winner:String){
+        val panel=column().apply{background=sceneGradient(24);setPadding(dp(20),dp(20),dp(20),dp(20))}
+        val title=label("✦ YOUR GROUP ADVENTURE",15f).apply{gravity=Gravity.CENTER};panel.addView(title)
+        val result=label(winner,34f).apply{gravity=Gravity.CENTER};panel.addView(result);panel.addView(label("The wheel has decided.",16f,muted).apply{gravity=Gravity.CENTER})
+        val d=AlertDialog.Builder(this).setView(panel).create();panel.addView(button("Share group plan",true){d.dismiss();openIntent(Intent.createChooser(Intent(Intent.ACTION_SEND).apply{type="text/plain";putExtra(Intent.EXTRA_TEXT,"Our group SideQuest: $winner")},"Share group plan"))});panel.addView(button("Done"){d.dismiss()});d.show();d.window?.setBackgroundDrawableResource(android.R.color.transparent)
+        if(prefs.getBoolean("animation",true)){panel.alpha=0f;panel.scaleX=.75f;panel.scaleY=.75f;panel.animate().alpha(1f).scaleX(1f).scaleY(1f).setDuration(450).start();result.alpha=0f;result.translationY=dp(20).toFloat();result.animate().alpha(1f).translationY(0f).setStartDelay(250).setDuration(400).start()}
     }
     private fun saved()=prefs.getStringSet("favorites",emptySet())!!.toMutableSet()
     private fun favorites(){backAction={show(tab)};shell("Favorites");val items=QuestData.quests.filter{it.id in saved()};if(items.isEmpty())body.addView(label("No saved activities yet.",16f,muted));items.forEach{q->body.addView(activityCard(q){details(q,false,{favorites()})})};add("Back"){show(tab)}}
     private fun historyArray():JSONArray=try{JSONArray(prefs.getString("history","[]"))}catch(e:Exception){JSONArray()}
     private fun record(q:Quest){val old=historyArray();val updated=JSONArray().put(JSONObject().put("id",q.id).put("time",System.currentTimeMillis()));for(i in 0 until minOf(old.length(),49))old.optJSONObject(i)?.let{updated.put(it)};prefs.edit().putString("history",updated.toString()).apply()}
-    private fun history(){backAction={show("Profile")};shell("Activity history");val a=historyArray();if(a.length()==0)body.addView(label("No suggestions yet.",16f,muted));for(i in 0 until a.length()){val item=a.optJSONObject(i)?:continue;val q=QuestData.quests.find{it.id==item.optString("id")}?:continue;add(q.name+" · "+DateFormat.getDateTimeInstance(DateFormat.SHORT,DateFormat.SHORT).format(Date(item.optLong("time")))){details(q,false,{history()})}};add("Clear history"){prefs.edit().remove("history").apply();history()};add("Back"){show("Profile")}}
+    private fun history(){
+        backAction={show(tab);openProfileDrawer()};shell("Activity history");body.addView(label("Recommendations and your own adventure notes",14f,muted));val a=historyArray()
+        if(a.length()==0)body.addView(label("No suggestions yet.",16f,muted))
+        for(i in 0 until a.length()){
+            val item=a.optJSONObject(i)?:continue;val q=QuestData.quests.find{it.id==item.optString("id")}?:continue
+            val panel=column().apply{background=sceneGradient();setPadding(dp(12),dp(8),dp(12),dp(8))}
+            panel.addView(activityCard(q){details(q,false,{history()})});panel.addView(label(DateFormat.getDateTimeInstance(DateFormat.SHORT,DateFormat.SHORT).format(Date(item.optLong("time"))),13f,muted))
+            panel.addView(label(if(item.optBoolean("completed")) "Completed • self-reported" else "Recommended • not marked complete",14f))
+            panel.addView(label("Estimated: ${q.minutes} min · ${q.cost} CAD",14f,muted))
+            panel.addView(label("Companions: "+item.optString("companions").ifBlank{"Not recorded"},14f));panel.addView(label("Actual cost: "+item.optString("actualCost").ifBlank{"Not recorded"},14f));panel.addView(label("Location: "+item.optString("location").ifBlank{"Not recorded"},14f))
+            panel.addView(button("Edit adventure notes"){editHistory(i,q)});body.addView(panel);gap(8)
+        }
+        add("Clear history"){AlertDialog.Builder(this).setTitle("Clear history?").setMessage("All local recommendation records and notes will be removed.").setPositiveButton("Clear"){_,_->prefs.edit().remove("history").apply();history()}.setNegativeButton("Cancel",null).show()};add("Back"){show(tab);openProfileDrawer()}
+    }
+    private fun editHistory(index:Int,q:Quest){
+        val a=historyArray();val item=a.optJSONObject(index)?:return
+        val panel=column().apply{background=sceneGradient();setPadding(dp(18),dp(12),dp(18),dp(12))};panel.addView(label(q.name,24f))
+        fun field(title:String,key:String):EditText{panel.addView(label(title,14f));val input=EditText(this).apply{setTextColor(white);setSingleLine();setText(item.optString(key));filters=arrayOf(android.text.InputFilter.LengthFilter(120))};panel.addView(input);return input}
+        val companions=field("Companions","companions");val cost=field("Actual cost (CAD)","actualCost");cost.inputType=android.text.InputType.TYPE_CLASS_NUMBER or android.text.InputType.TYPE_NUMBER_FLAG_DECIMAL
+        val location=field("Location","location");val complete=CheckBox(this).apply{text="Mark as completed";setTextColor(white);isChecked=item.optBoolean("completed")};panel.addView(complete)
+        val scroll=ScrollView(this).apply{addView(panel)};val d=AlertDialog.Builder(this).setView(scroll).create();panel.addView(button("Save notes",true){val amount=cost.text.toString().trim();val number=amount.toDoubleOrNull();if(amount.isNotEmpty() && (number==null || !number.isFinite() || number<0)){cost.error="Enter a non-negative amount"}else{item.put("companions",companions.text.toString().trim()).put("actualCost",amount).put("location",location.text.toString().trim()).put("completed",complete.isChecked);prefs.edit().putString("history",a.toString()).apply();d.dismiss();history()}});panel.addView(button("Cancel"){d.dismiss()});d.show();d.window?.setBackgroundDrawableResource(android.R.color.transparent)
+    }
     private fun closeDrawer(){drawer?.let{currentStage.removeView(it)};drawer=null}
     private fun openProfileDrawer(){
         if(drawer!=null){closeDrawer();return}
@@ -335,9 +390,10 @@ class MainActivity : Activity() {
     private fun settings(){backAction={show("Home");openProfileDrawer()};shell("Settings");body.addView(label("Make it yours",24f));body.addView(label("EXPERIENCE",13f,muted))
         fun toggle(text:String,key:String,default:Boolean){body.addView(Switch(this).apply{this.text=text;setTextColor(white);typeface=mediumFace;setPadding(dp(12),dp(12),dp(12),dp(12));isChecked=prefs.getBoolean(key,default);setOnCheckedChangeListener{_,v->prefs.edit().putBoolean(key,v).apply()}})}
         toggle("Animations", "animation",true);toggle("Idle wheel rotation","idleWheel",true);toggle("Haptic spin feedback","haptic",true)
-        add("Replay cinematic intro"){playIntro()};gap(12);body.addView(label("DATA & PRIVACY",13f,muted));add("Manage favorites"){favorites()};add("Clear recommendation history"){AlertDialog.Builder(this).setTitle("Clear history?").setMessage("This removes local recommendation history.").setPositiveButton("Clear"){_,_->prefs.edit().remove("history").apply();notice("History cleared","Your saved favorites are unchanged.")}.setNegativeButton("Cancel",null).show()};gap(12);body.addView(label("ABOUT",13f,muted));body.addView(label("SideQuest · V3.4.3 academic prototype",16f));body.addView(label("Guest data is stored on this device. No online account or social server.",14f,muted));add("Back"){show("Home");openProfileDrawer()}
+        add("Replay cinematic intro"){playIntro()};gap(12);body.addView(label("DATA & PRIVACY",13f,muted));add("Manage favorites"){favorites()};add("Clear recommendation history"){AlertDialog.Builder(this).setTitle("Clear history?").setMessage("This removes local recommendation history.").setPositiveButton("Clear"){_,_->prefs.edit().remove("history").apply();notice("History cleared","Your saved favorites are unchanged.")}.setNegativeButton("Cancel",null).show()};gap(12);body.addView(label("ABOUT",13f,muted));body.addView(label("SideQuest · V3.4.4 academic prototype",16f));body.addView(label("Guest data is stored on this device. No online account or social server.",14f,muted));add("Back"){show("Home");openProfileDrawer()}
     }
-    @Deprecated("Legacy back handling for compact demo") override fun onBackPressed(){if(introActive){enterHome();return};if(drawer!=null){closeDrawer();return};if(spinning)return;val b=backAction;if(b!=null){backAction=null;b()}else if(tab!="Home")show("Home")else super.onBackPressed()}
+    @Deprecated("Compatibility for Android 12 and older") override fun onBackPressed(){handleBack()}
+    private fun handleBack(){if(introActive){enterHome();return};if(drawer!=null){closeDrawer();return};if(spinning)return;val b=backAction;if(b!=null){backAction=null;b()}else if(tab!="Home")show("Home")else finish()}
     inner class Wheel(private val names:List<String>):View(this@MainActivity){
         private val paint=Paint(Paint.ANTI_ALIAS_FLAG);private var angle=0f
         private var active=false
